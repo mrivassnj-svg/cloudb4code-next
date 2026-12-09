@@ -1,0 +1,25 @@
+# Saved runs — every student's business, story progress, lab states,
+# bounties and ledger, tutor log. Personal to the machine. Never commit.
+lunchrush_state/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Blender render previews (regenerated on demand)
+assets/scene-previews/
+
+# Local secrets and config — never commit keys
+config/
+*.env
+.env
+
+# OS files
+.DS_Store
+Thumbs.db
