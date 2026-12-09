@@ -278,7 +278,12 @@ def load_bounties(state):
         items = copy.deepcopy(SEED_BOUNTIES)
         save_bounties(state, items)
         return items
-    return json.loads(path.read_text())
+    try:
+        return json.loads(path.read_text())
+    except (ValueError, OSError):
+        # Corrupt bounties file: fall back to the seed bounties instead
+        # of crashing — same pattern as the per-lab state loaders.
+        return copy.deepcopy(SEED_BOUNTIES)
 
 
 def save_bounties(state, items):
@@ -289,7 +294,11 @@ def save_bounties(state, items):
 def _load_list(path):
     if not path.exists():
         return []
-    return json.loads(path.read_text())
+    try:
+        return json.loads(path.read_text())
+    except (ValueError, OSError):
+        # Corrupt record file: treat as empty instead of crashing.
+        return []
 
 
 def _append_record(state, path, record):
@@ -523,6 +532,12 @@ def verify_fix(state, bounty_id, evidence):
         return False, f"unknown bounty '{bounty_id}'"
     if bounty.get("status") == "fixed":
         return False, f"bounty '{bounty_id}' is already fixed"
+    if not has_accepted(state, bounty_id):
+        # The scope gate is the authorization to work, and verify is
+        # the moment money becomes owed — no accepted scope, no payout.
+        return False, (f"scope not accepted for '{bounty_id}' — accept "
+                       "the scope first (accept_scope). Working without "
+                       "an accepted scope is not authorized.")
 
     if bounty.get("stage") == 2:
         passed, total, _results = rubric.run(state)

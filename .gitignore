@@ -6,9 +6,12 @@ lunchrush_state/
 __pycache__/
 *.py[cod]
 *.pyo
+.pytest_cache/
+*.egg-info/
 
 # Virtual environments
 .venv/
+.venv_test/
 venv/
 env/
 

@@ -47,6 +47,16 @@ EASE_IN = (
     "again."
 )
 
+# What runs here: local implementation. The bucket is a folder, the
+# database is a local SQLite file, permissions are a local JSON file.
+LABEL = ("Local implementation — the bucket is a folder on this computer, "
+         "the database is a local SQLite file, and permissions come from "
+         "a local JSON file. None of them is a cloud service; only the "
+         "costs are simulated.")
+
+# Per-step labels: none — no step in this lab needs one.
+STEP_LABELS = {}
+
 STEPS = [
     {
         "id": "provision",

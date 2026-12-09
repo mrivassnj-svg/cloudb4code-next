@@ -30,6 +30,16 @@ EASE_IN = (
     "does get out, the old version goes back."
 )
 
+# What runs here: cloud-service simulation — a local record, not a build.
+LABEL = ("Cloud-service simulation — the pipeline is a local record, not "
+         "a real build. No code is compiled, no test runs, nothing "
+         "deploys; 'live' is a word in a local file.")
+
+STEP_LABELS = {
+    "verify": ("Simulated check — it compares two words in a local file, "
+               "it does not probe a live app."),
+}
+
 GOOD_CHANGE = "menu-v2"
 BAD_CHANGE = "menu-v3-broken"
 ROLLBACK_CHANGE = "menu-v3"

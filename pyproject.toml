@@ -1,0 +1,32 @@
+# CloudB4Code Next — parallel-build track (build your own business).
+#
+# Standard library only: the app has NO runtime dependencies.
+# Scene rendering needs Blender 5.2.2 (headless Workbench) — it is NOT
+# pip-installable, so it is deliberately NOT listed as a dependency here.
+# Tests never render scenes.
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cloudb4code-next"
+version = "0.1.0"
+description = "Parallel-build track for Cloud Before Code: students build their own business's cloud system across 8 stages, with story, labs, terminal drills, and a bounty board."
+requires-python = ">=3.11,<3.14"
+readme = "README.md"
+license = { text = "MIT" }
+
+[project.optional-dependencies]
+# Dev extras, installable with plain pip on Python 3.11+:
+#   pip install -e ".[dev]"
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+# Only lunchrush/ is code. Without this, setuptools auto-discovery also
+# picks up assets/ and lunchrush_state/ (runtime state, never to ship).
+include = ["lunchrush*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]

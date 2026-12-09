@@ -358,7 +358,12 @@ def load(state):
     p = venture_path(state)
     if not p.exists():
         return None
-    return _ensure_derived(json.loads(p.read_text()))
+    try:
+        return _ensure_derived(json.loads(p.read_text()))
+    except (ValueError, OSError):
+        # Corrupt venture file: treat as "no venture yet" instead of
+        # crashing — same pattern as the per-lab state loaders.
+        return None
 
 
 def load_or_default(state):

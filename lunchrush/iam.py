@@ -32,7 +32,12 @@ def load(state):
     if not state.iam_path.exists():
         save(state, DEFAULT_POLICY)
         return json.loads(json.dumps(DEFAULT_POLICY))
-    return json.loads(state.iam_path.read_text())
+    try:
+        return json.loads(state.iam_path.read_text())
+    except (ValueError, OSError):
+        # Corrupt policy file: fall back to the default policy instead
+        # of crashing — same pattern as the per-lab state loaders.
+        return json.loads(json.dumps(DEFAULT_POLICY))
 
 
 def policy_for(team):

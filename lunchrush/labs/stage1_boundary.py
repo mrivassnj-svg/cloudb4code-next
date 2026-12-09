@@ -44,6 +44,14 @@ EASE_IN = (
     "is inside the business and what is outside it."
 )
 
+# What runs here: local implementation. The cloud is named, not created.
+LABEL = ("Local implementation — this lab runs entirely on this computer. "
+         "The cloud is named, not created, and the cloud-account fault "
+         "only flips a pretend flag.")
+
+# Per-step labels: none — no step in this lab needs one.
+STEP_LABELS = {}
+
 STEPS = [
     {"id": "venture",
      "title": "Check the venture",
@@ -76,7 +84,7 @@ FAULTS = {
     },
     "cloud-created": {
         "label": "Cloud created",
-        "blurb": "A real cloud account was made — the cloud was meant to be named, not used.",
+        "blurb": "A pretend cloud account was made — the cloud was meant to be named, not used.",
     },
 }
 
@@ -528,7 +536,7 @@ TUTOR_QUESTIONS = {
     ],
     "cloud-created": [
         {
-            "q": ("A real cloud account was made. The lesson says the "
+            "q": ("A pretend cloud account was made. The lesson says the "
                   "cloud is named, not used. What is wrong with creating "
                   "the account now?"),
             "options": [

@@ -30,10 +30,16 @@ class State:
         self.root.mkdir(parents=True, exist_ok=True)
 
     def load_meta(self):
+        default = {"provisioned": False, "business": "LunchRush",
+                   "photos": [], "orders_expected": 0, "fault": None}
         if not self.meta_path.exists():
-            return {"provisioned": False, "business": "LunchRush",
-                    "photos": [], "orders_expected": 0, "fault": None}
-        return json.loads(self.meta_path.read_text())
+            return default
+        try:
+            return json.loads(self.meta_path.read_text())
+        except (ValueError, OSError):
+            # Corrupt state file: degrade to "not provisioned" instead
+            # of crashing — same pattern as the per-lab state loaders.
+            return default
 
     def save_meta(self, meta):
         self.ensure_dirs()

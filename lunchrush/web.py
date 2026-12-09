@@ -336,6 +336,25 @@ def _lab_module_questions(mod, fault):
     return list(getattr(mod, "GENERIC_QUESTIONS", []) or []), tutor.GENERIC_DONE_LINE
 
 
+def _step_labels_html(mod, step_id):
+    """Per-step \"What runs here\" labels for one lab step, or \"\".
+
+    Reads ``mod.STEP_LABELS`` (``{step_id: text}``); a value may also be
+    a list of texts, so one step can carry two labels — the Compute lab's
+    ``run-three`` step carries both the run label and the timeout-probe
+    label, because the probe has no step of its own. Labs without a
+    ``STEP_LABELS`` constant render nothing.
+    """
+    labels = (getattr(mod, "STEP_LABELS", {}) or {}).get(step_id)
+    if not labels:
+        return ""
+    if isinstance(labels, str):
+        labels = [labels]
+    return "".join(
+        f"<p class='muted'>What runs here: {_esc(text)}</p>"
+        for text in labels)
+
+
 def _lab_call(fn, *args):
     """Call one lab-module function defensively; returns its string, or a
     plain-language error when it raises."""
@@ -1040,6 +1059,8 @@ def make_handler(state_dir):
                     f"{_esc(entry['sandbox_service'])}</p>"
                     f"<p><strong>Lab status:</strong> "
                     f"{_esc(entry['lab_label'])}</p>"
+                    f"<p><strong>What runs here:</strong> "
+                    f"{_esc(stage_content.STAGE_CATEGORIES[key])}</p>"
                     f"<div class='stage-scenes'>{''.join(thumbs)}</div>"
                     f"<p><a href='/stages?start={key}'>Start this stage</a> — "
                     f"jump the story to "
@@ -1102,7 +1123,10 @@ def make_handler(state_dir):
                 "<p class='muted'>Practice only: no real money moves here "
                 "and no real email is sent. A verified fix writes a record "
                 "in the practice ledger and a notification record — that "
-                "record IS the notification. The legal drafts live in "
+                "record IS the notification. The board itself is a "
+                "simulation: the six bounties are invented scenarios "
+                "based on real incident patterns — no real business "
+                "submitted them. The legal drafts live in "
                 "docs/legal/ and are DRAFTS: they need a lawyer's review, "
                 "and the E&amp;O / cyber insurance is a real policy the "
                 "operator must buy.</p>")
@@ -1144,6 +1168,15 @@ def make_handler(state_dir):
                 attempt = one.get("attempt")
                 type(self).last_bounty = {}
             parts = [bounties.bounty_detail_html(bounty, state)]
+            if bounty.get("stage") == 2:
+                parts.append(
+                    "<p class='muted'>What runs here: local implementation "
+                    "— the fix is verified by the real local rubric.</p>")
+            else:
+                parts.append(
+                    "<p class='muted'>What runs here: cloud-service "
+                    "simulation — the fix is checked against a list and "
+                    "self-attested, not verified live.</p>")
             if error:
                 parts.append(f"<p class='error'>{_esc(error)}</p>")
             if message:
@@ -2045,6 +2078,10 @@ def make_handler(state_dir):
             body.append(
                 f"<div class='card'><h2>{_esc(head)}</h2>"
                 f"<p>{_esc(mod.EASE_IN)}</p></div>")
+            label = getattr(mod, "LABEL", "") or ""
+            if label:
+                body.append(
+                    f"<p class='muted'>What runs here: {_esc(label)}</p>")
             detail = st.get("detail")
             if detail:
                 body.append(f"<p>{_esc(detail)}</p>")
@@ -2108,7 +2145,9 @@ def make_handler(state_dir):
                 parts.append(f"<div class='scene-text'>"
                              f"<p><strong>Step {number} — {tick}{_esc(step['title'])}"
                              f"{_esc(tag)}</strong></p>"
-                             f"<p>{_esc(step['blurb'])}</p>{inner}</div></div>")
+                             f"<p>{_esc(step['blurb'])}</p>"
+                             f"{_step_labels_html(mod, step['id'])}"
+                             f"{inner}</div></div>")
                 body.append("".join(parts))
             if total and "check" not in [s["id"] for s in steps]:
                 body.append(rubric_html)

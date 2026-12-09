@@ -44,6 +44,16 @@ EASE_IN = (
     "error, never a crash."
 )
 
+# What runs here: cloud-service simulation — a local JSON policy table.
+LABEL = ("Cloud-service simulation — permissions live in a local JSON "
+         "file, not a cloud identity service. The attempts never touch a "
+         "real bucket or database; they only look up the table.")
+
+STEP_LABELS = {
+    "encode-table": ("Simulated authoring — the correct table is filled in "
+                     "for you; you do not write it."),
+}
+
 STEPS = [
     {"id": "encode-table",
      "title": "Write the permissions table as code",

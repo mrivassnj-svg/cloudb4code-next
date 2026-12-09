@@ -28,10 +28,18 @@ EASE_IN = (
     "reach the right service — the one that handles orders. Think of it "
     "like a letter: the name on the envelope is what you remember, the "
     "address is where it actually has to go, and you write down every "
-    "stop the letter makes on its way there. In this lab you send a real "
-    "order, watch it travel hop by hop, and read the log that proves "
-    "where it went."
+    "stop the letter makes on its way there. In this lab you send a "
+    "simulated order, watch it travel hop by hop, and read the log that "
+    "records where it went."
 )
+
+# What runs here: cloud-service simulation — only the latencies are real.
+LABEL = ("Cloud-service simulation — no real network is used. Names, "
+         "addresses, and hops are lookups and timed pauses in a local "
+         "file; only the latencies are real measurements.")
+
+# Per-step labels: none — no step in this lab needs one.
+STEP_LABELS = {}
 
 STEPS = [
     {"id": "resolve",
@@ -43,7 +51,7 @@ STEPS = [
                "turned into one first."),
      "button": "Resolve the name"},
     {"id": "send",
-     "title": "Send a real order",
+     "title": "Send a simulated order",
      "image": "request_hops",
      "image_alt": "The order travelling the dotted path to the door",
      "blurb": ("Send an order to the ordering service and watch it arrive. "
@@ -493,8 +501,8 @@ def do_step(state, step_id):
         if first.get("status") != "ok" or second.get("status") != "ok":
             return ("The order did not reach the ordering service — check "
                     "the name and try again.")
-        return ("Sent twice. Both orders reached "
-                f"{first['address']} and an answer came back each time.")
+        return ("Sent twice. Both simulated orders reached "
+                f"{first['address']} and the log records each trip.")
     if step_id == "read-log":
         entries = router.log(state)
         data["log_entries"] = len(entries)

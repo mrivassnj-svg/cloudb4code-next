@@ -1,5 +1,7 @@
 # Parallel-Build Track — Build YOUR Business
 
+[![tests](https://github.com/mrivassnj-svg/cloudb4code-next/actions/workflows/tests.yml/badge.svg)](https://github.com/mrivassnj-svg/cloudb4code-next/actions/workflows/tests.yml)
+
 The next program after **Cloud Before Code**: the same 8 lessons, but the student *builds* the system instead of only describing it. **Course week = build stage** — the timing of the course aligns with the chronological creation of the student's project, in parallel.
 
 No more one fixed, mundane example for everyone. The course starts with the student building **their own business** — in the GUI, by picking one of the three story lines already built (Pedal & Wrench bike shop, LunchRush, Crumb & Crust Bakery); in the terminal, by answering a litany of ten questions about real business concepts — and the narrative adapts like an RPG: prompted with questions, choices branch the story, and it jumps into a real-world parallel where they name their business and build from the ground up. LunchRush survives only as the built-in example preset.
@@ -392,6 +394,27 @@ The home page lays its run-overview sections out in a two-column card grid on wi
 - **Classroom-grade IAM.** The policy table is a JSON file, not a real identity system. It models the *decisions*, not the security.
 - **Tutor is rule-based.** It matches keywords in answers and asks the next question; it does not understand free text the way an LLM would. It never names the fix — that is deliberate.
 - **Definitions still `[DRAFT]`** in the Cloud Before Code docs; verify against NIST SP 800-145 / CNCF glossary before classroom use.
+
+## What is real and what is simulated
+
+Every lab, stage page, terminal drill, and bounty says what runs there, in one of three categories:
+
+- **Local implementation** — the work runs on this computer, for real: files, a local database, real measured timing. Nothing is a cloud service.
+- **Mixed** — some of the work is real (timings measured on this computer, real database writes) and some is simulated (machines, parallelism, costs).
+- **Cloud-service simulation** — the cloud service itself is acted out locally: lookups, timed pauses, and records in local files. Only the latencies are real measurements.
+
+| Lab | Category | Why |
+| --- | --- | --- |
+| 1 Boundary | Local implementation | The boundary is a JSON record on this computer; the cloud is named, not created, and the cloud-account fault only flips a pretend flag. |
+| 2 Storage | Local implementation | The bucket is a folder, the database is a local SQLite file, permissions are a local JSON file; only the costs are simulated. |
+| 3 Compute | Mixed | The timings are real measurements of real work, but the machines, containers, functions, cold starts, and costs are simulated. |
+| 4 Networking | Cloud-service simulation | No real network is used — names, addresses, and hops are lookups and timed pauses in a local file; only the latencies are real. |
+| 5 Scaling | Mixed | The timings and database writes are real, but the distributor and the three copies are simulated: the work runs one copy after another, not in parallel. |
+| 6 IAM | Cloud-service simulation | Permissions live in a local JSON file, not a cloud identity service; the attempts never touch a real bucket or database. |
+| 7 CI/CD | Cloud-service simulation | The pipeline is a local record, not a real build — no code is compiled, no test runs, nothing deploys; "live" is a word in a local file. |
+| 8 Monitoring | Local implementation | The telemetry is real measured timing from this computer's own log — but the "slowdown" is staged, because the log only holds this lab's own small chores, not real customer traffic. |
+
+Terminal drills are cloud-service simulations too: the AWS commands are real syntax, but they are never sent to any cloud — the local sandbox command beside each one is the real one. The Bounty Board is a simulation as well: the six bounties are invented scenarios based on real incident patterns, and only Stage 2 bounties are verified by the real local rubric — the rest are checked against a list and self-attested.
 
 ## Layout
 

@@ -514,6 +514,54 @@ CAPSTONE_SUMMARY = {
 ALL_KEYS = [1, 2, 3, 4, 5, 6, 7, 8, "capstone"]
 
 
+# What runs here, per stage — the same label text as the matching lab
+# module's LABEL (lunchrush/labs/stageN_*.py); keep the two in sync.
+# The capstone is a defence, not a build, so it gets its own line.
+STAGE_LABELS = {
+    1: ("Local implementation — this lab runs entirely on this computer. "
+        "The cloud is named, not created, and the cloud-account fault "
+        "only flips a pretend flag."),
+    2: ("Local implementation — the bucket is a folder on this computer, "
+        "the database is a local SQLite file, and permissions come from "
+        "a local JSON file. None of them is a cloud service; only the "
+        "costs are simulated."),
+    3: ("Mixed — the timings are real measurements of real work on this "
+        "computer, but the machines, containers, functions, cold starts, "
+        "and costs are simulated."),
+    4: ("Cloud-service simulation — no real network is used. Names, "
+        "addresses, and hops are lookups and timed pauses in a local "
+        "file; only the latencies are real measurements."),
+    5: ("Mixed — the timings and database writes are real measurements "
+        "on this computer, but the distributor and the three copies are "
+        "simulated: the work runs one copy after another, not in parallel."),
+    6: ("Cloud-service simulation — permissions live in a local JSON "
+        "file, not a cloud identity service. The attempts never touch a "
+        "real bucket or database; they only look up the table."),
+    7: ("Cloud-service simulation — the pipeline is a local record, not "
+        "a real build. No code is compiled, no test runs, nothing "
+        "deploys; 'live' is a word in a local file."),
+    8: ("Local implementation — the telemetry is real measured timing "
+        "from this computer's own log. But the 'slowdown' is staged: the "
+        "log only holds this lab's own small chores, not real customer "
+        "traffic."),
+    "capstone": ("nothing — the capstone is a defence, not a build. "
+                 "No cloud service is involved."),
+}
+
+# Short category name per stage, for the stage cards on /stages.
+STAGE_CATEGORIES = {
+    1: "Local implementation",
+    2: "Local implementation",
+    3: "Mixed",
+    4: "Cloud-service simulation",
+    5: "Mixed",
+    6: "Cloud-service simulation",
+    7: "Cloud-service simulation",
+    8: "Local implementation",
+    "capstone": "Defence, not a build",
+}
+
+
 def stage_key_from(value):
     """Parse "1".."8" / "capstone" to a stage key, or None.
 
@@ -630,7 +678,9 @@ def stage_page_html(key, profile, slug):
              f"<p><strong>Build step:</strong> {_esc(build_step)}</p>",
              f"<p><strong>Sandbox service:</strong> "
              f"{_esc(sandbox_service)}</p>",
-             f"<p><strong>Lab:</strong> {_esc(lab_label)}</p>"]
+             f"<p><strong>Lab:</strong> {_esc(lab_label)}</p>",
+             f"<p><strong>What runs here:</strong> "
+             f"{_esc(STAGE_LABELS[key])}</p>"]
     if key == 2:
         parts.append("<p><a href='/lab'>Open the lab (Stage 2)</a></p>")
     parts.append("</div>")

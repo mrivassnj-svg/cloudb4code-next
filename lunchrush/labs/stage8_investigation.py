@@ -33,6 +33,19 @@ EASE_IN = (
     "check, and only then name a cause. One number never names a cause."
 )
 
+# What runs here: local implementation — real telemetry of staged chores.
+LABEL = ("Local implementation — the telemetry is real measured timing "
+         "from this computer's own log. But the 'slowdown' is staged: the "
+         "log only holds this lab's own small chores, not real customer "
+         "traffic.")
+
+STEP_LABELS = {
+    "telemetry": ("Real timing of small local chores — not real customer "
+                  "traffic."),
+    "conclude": ("The 'cause' is the slowest logged row by definition, "
+                 "not a diagnosis."),
+}
+
 STEPS = [
     {"id": "telemetry",
      "title": "Make sure there is telemetry to read",

@@ -60,6 +60,24 @@ EASE_IN = (
     "give up for it."
 )
 
+# What runs here: mixed — real timings of real work, simulated machines.
+LABEL = ("Mixed — the timings are real measurements of real work on this "
+         "computer, but the machines, containers, functions, cold starts, "
+         "and costs are simulated.")
+
+# Per-step labels. There is no separate "probe" step: the timeout probe
+# runs inside "run-three", so both its labels sit on that step.
+STEP_LABELS = {
+    "register": ("Simulated — no machine, container, or function is "
+                 "created; only a name is recorded."),
+    "run-three": [
+        "Real timing of simulated work — the job is a short pause, "
+        "the clock is real.",
+        "Simulated timeout — the status is worked out from two numbers, "
+        "not by stopping a running job.",
+    ],
+}
+
 STEPS = [
     {"id": "register",
      "title": "Register one function",

@@ -408,6 +408,11 @@ def terminal_html(key, state):
 
     parts = [f"<h2>Terminal drill — {title}</h2>",
              f"<p>{html.escape(APACHE_NOTE)}</p>",
+             "<p>What runs here: the AWS commands are real syntax, but "
+             "they are never sent to any cloud — this drill is a "
+             "cloud-service simulation you read and type. The local "
+             "sandbox command beside each one is the real one, and it "
+             "runs on this computer.</p>",
              f"<p>Business: {business}</p>"]
     parts.append("<ol>")
     for i, step in enumerate(steps):
@@ -421,7 +426,7 @@ def terminal_html(key, state):
             else:
                 status = f"&#10007; not yet — {html.escape(detail)}"
         else:
-            status = "read-only"
+            status = READ_ONLY_MSG
         parts.append(
             f"<li><p>{what}</p>"
             f"<pre>{aws}</pre>"

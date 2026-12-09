@@ -47,6 +47,18 @@ EASE_IN = (
     "the same one list."
 )
 
+# What runs here: mixed — real timings and writes, simulated parallelism.
+LABEL = ("Mixed — the timings and database writes are real measurements "
+         "on this computer, but the distributor and the three copies are "
+         "simulated: the work runs one copy after another, not in parallel.")
+
+STEP_LABELS = {
+    "replay-one": ("Real timing and real database writes on this computer."),
+    "replay-three": ("Simulated parallelism — the three copies run one "
+                     "after another; the total is the slowest copy's time, "
+                     "not a real parallel run."),
+}
+
 STEPS = [
     {"id": "replay-one",
      "title": "Run the rush with one copy",
