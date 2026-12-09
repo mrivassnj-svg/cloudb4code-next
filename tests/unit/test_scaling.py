@@ -90,7 +90,11 @@ def test_three_copies_beat_one_copy_and_write_does_not_speed_up(fresh_state):
     # Rubric movement, not exact timings: the rush must get faster.
     assert three["total_ms"] < one["total_ms"]
     # The write step is the bottleneck: it must not get faster.
-    assert three["mean_db_ms"] >= 0.5 * one["mean_db_ms"]
+    # Median, not mean: the mean of twelve ~1 ms writes is dominated
+    # by rare scheduler spikes, so the ratio wobbles run to run (CI,
+    # Dec 9 2026: 1.14 ms vs 0.5 * 2.52 ms failed). The median is the
+    # typical write.
+    assert three["median_db_ms"] >= 0.5 * one["median_db_ms"]
     # The distributor really spread the load across all three copies.
     assert three["served"] == {"1": 4, "2": 4, "3": 4}
 

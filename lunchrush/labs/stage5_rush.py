@@ -24,6 +24,7 @@ latency; cost is labelled simulated wherever it appears.
 
 import json
 import sqlite3
+import statistics
 import time
 
 from .. import compute, telemetry
@@ -549,6 +550,8 @@ def _run_replay(state, data, instances, measure_db=True):
                               / len(jobs), 2) if jobs else None),
         "mean_db_ms": (round(sum(db_times) / len(db_times), 2)
                        if db_times else None),
+        "median_db_ms": (round(statistics.median(db_times), 2)
+                         if db_times else None),
         "max_db_ms": max(db_times) if db_times else None,
         "served": served,
         "jobs": jobs,
@@ -597,6 +600,20 @@ _BOTTLENECK_NAMES = {
 }
 
 
+def _db_typical(replay):
+    """The typical database-write time of a replay, in ms.
+
+    The median, not the mean: a write is ~1 ms, so a few scheduler
+    spikes (up to 50 ms on a loaded machine) dominate the mean of
+    twelve samples and the ratio wobbles run to run. Falls back to
+    the mean for replays recorded before the median was stored.
+    """
+    median = (replay or {}).get("median_db_ms")
+    if median is not None:
+        return median
+    return (replay or {}).get("mean_db_ms")
+
+
 def _derive_bottleneck(data):
     """Name the slow part from the numbers, or (None, None) when the
     numbers do not show one. The write step is the bottleneck when it
@@ -604,15 +621,15 @@ def _derive_bottleneck(data):
     copies."""
     one = data.get("replays", {}).get("1") or {}
     three = data.get("replays", {}).get("3") or {}
-    mean_one = one.get("mean_db_ms")
-    mean_three = three.get("mean_db_ms")
-    if mean_one is None or mean_three is None:
+    median_one = _db_typical(one)
+    median_three = _db_typical(three)
+    if median_one is None or median_three is None:
         return None, None
-    if mean_three < 0.8 * mean_one:
+    if median_three < 0.8 * median_one:
         return None, None
     evidence = (
-        f"write step {mean_one:.1f} ms with one copy and "
-        f"{mean_three:.1f} ms with three copies — the write did not get "
+        f"write step {median_one:.1f} ms with one copy and "
+        f"{median_three:.1f} ms with three copies — the write did not get "
         f"faster, while the rush total fell from "
         f"{one.get('total_ms')} ms to {three.get('total_ms')} ms")
     return "database", evidence
@@ -658,19 +675,23 @@ def rubric(state):
 
     # 2. The database bottleneck is identified, with evidence.
     named = _normalise_bottleneck(data.get("bottleneck_named"))
-    mean_one = one.get("mean_db_ms")
-    mean_three = three.get("mean_db_ms")
-    evidence_ok = (mean_one is not None and mean_three is not None
-                   and mean_three >= 0.5 * mean_one)
-    # 0.5, not 0.8: a write is ~0.6 ms, so run-to-run noise on the
-    # measured means is large; a real "write got faster" would be a
-    # ~3x drop like the compute work, not a 2x wobble. A correct
-    # student must not fail this check on measurement noise alone.
+    median_one = _db_typical(one)
+    median_three = _db_typical(three)
+    evidence_ok = (median_one is not None and median_three is not None
+                   and median_three >= 0.5 * median_one)
+    # Median, not mean: a write is ~1 ms, so a few scheduler spikes
+    # (up to 50 ms on a loaded machine) dominate the mean of twelve
+    # samples and the ratio wobbles run to run — CI caught exactly
+    # that (Dec 9, 2026: one-copy mean 2.52 ms, three-copy 1.14 ms,
+    # so the 0.5 check on means failed). The median is the typical
+    # write; a real "write got faster" would be a ~3x drop like the
+    # compute work, not a wobble. A correct student must not fail
+    # this check on measurement noise alone.
     identified = named in _BOTTLENECK_NAMES and evidence_ok
     if identified:
         detail = (f"bottleneck named {data.get('bottleneck_named')!r}; "
-                  f"write step {mean_one:.1f} ms with one copy, "
-                  f"{mean_three:.1f} ms with three — it did not get faster")
+                  f"write step {median_one:.1f} ms with one copy, "
+                  f"{median_three:.1f} ms with three — it did not get faster")
     elif named not in _BOTTLENECK_NAMES:
         detail = (f"bottleneck named "
                   f"{data.get('bottleneck_named')!r}, not the database")
