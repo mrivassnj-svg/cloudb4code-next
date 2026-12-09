@@ -186,10 +186,18 @@ def _why_not_html(question):
     each wrong option's picture beside its explanation. The picture
     uses the same .mcq-opt layout as the options, so it is 180px on
     the lab page and 120px inside the tutor bubble."""
+    def _img_tag(img):
+        # Built outside any f-string: backslashes inside f-string
+        # expressions are a SyntaxError before Python 3.12 (PEP 701),
+        # and this app supports 3.11.
+        if not img:
+            return ""
+        return '<img src="/tutor-images/' + _esc(img) + '" alt="">'
+
     items = "".join(
         f"<div class='mcq-opt'><span class='opt-text'>"
         f"<strong>{letter}.</strong> {_esc(opt)}<br>{_esc(why)}</span>"
-        f"{('<img src=\"/tutor-images/' + _esc(img) + '\" alt=\"\">' if img else '')}"
+        f"{_img_tag(img)}"
         f"</div>"
         for _i, letter, opt, why, img in tutor.why_not_items(question))
     return ("<p>Why the other options could not be right:</p>" + items)
