@@ -1,0 +1,10 @@
+# Keep student state, tests, docs and caches out of the image.
+lunchrush_state/
+.git/
+.github/
+tests/
+docs/
+__pycache__/
+*.pyc
+.venv*/
+*.zip

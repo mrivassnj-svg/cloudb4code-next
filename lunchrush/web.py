@@ -2664,14 +2664,19 @@ def _render_worker(state_dir, status, lock, slug=None, character=None):
                   f"{result['seconds']:.0f}s.")
 
 
-def serve(port=8000, state_dir=DEFAULT_DIR):
-    """Start the GUI on localhost. Tries port, then the next free ones."""
+def serve(port=8000, state_dir=DEFAULT_DIR, host="127.0.0.1"):
+    """Start the GUI. Tries port, then the next free ones.
+
+    host stays 127.0.0.1 for local runs. Containers pass 0.0.0.0 so the
+    port is reachable from outside the container (a 127.0.0.1 bind inside
+    a container accepts no traffic from its own network interface).
+    """
     handler = make_handler(state_dir)
     server = None
     taken = port
     for candidate in range(port, port + 11):
         try:
-            server = ThreadingHTTPServer(("127.0.0.1", candidate), handler)
+            server = ThreadingHTTPServer((host, candidate), handler)
             taken = candidate
             break
         except OSError:
@@ -2680,7 +2685,8 @@ def serve(port=8000, state_dir=DEFAULT_DIR):
         print(f"Could not bind any port from {port} to {port + 10}. "
               "Is something else already running there?")
         return 1
-    url = f"http://127.0.0.1:{taken}/"
+    shown_host = "127.0.0.1" if host == "0.0.0.0" else host
+    url = f"http://{shown_host}:{taken}/"
     print(f"LunchRush GUI running at {url}", flush=True)
     print("Same state as the CLI — a business built here works in the "
           "terminal, and vice versa.", flush=True)

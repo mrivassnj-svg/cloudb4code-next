@@ -1,0 +1,36 @@
+# CloudB4Code Next — AWS Lambda (serverless) image.
+# Runs the same stdlib app behind the Lambda Web Adapter, with student
+# state on EFS. No app code changes: the adapter proxies Function URL /
+# API Gateway events to the app's own HTTP server on localhost.
+#
+# Build with:  docker build -f Dockerfile.lambda -t cloudb4code-next-lambda .
+# The image is pushed to ECR and run by the Lambda function defined in
+# deploy/cloudb4code-next.yaml — see deploy/README.md for the full flow.
+#
+# Base images verified live on Dec 10, 2026 (public ECR registry):
+#   public.ecr.aws/lambda/python:3.12        (manifest resolves, HTTP 200)
+#   public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1  (tag confirmed)
+
+# The Lambda Web Adapter, as an extension.
+FROM public.ecr.aws/awsguru/aws-lambda-adapter:0.9.1 AS adapter
+
+# AWS Lambda Python base image: includes the Runtime Interface Client,
+# which runs CMD as the bootstrap command.
+FROM public.ecr.aws/lambda/python:3.12
+
+COPY --from=adapter /lambda-adapter /opt/extensions/lambda-adapter
+
+# Copy the app. .dockerignore keeps state, tests, docs and caches out.
+COPY . /var/task/
+
+# The adapter forwards events to the app server on this port, and waits
+# for the readiness path to answer 200 before sending traffic.
+ENV AWS_LWA_PORT=8080
+ENV AWS_LWA_READINESS_CHECK_PATH=/
+
+# State lives on EFS, mounted by the function config at /mnt/efs.
+# The access point's root is the state directory itself, so --dir is
+# /mnt/efs. 127.0.0.1 is right here: only the adapter talks to the
+# server, from inside the same execution environment.
+CMD ["python3", "-m", "lunchrush", "--dir", "/mnt/efs", "web", \
+     "--host", "127.0.0.1", "--port", "8080"]

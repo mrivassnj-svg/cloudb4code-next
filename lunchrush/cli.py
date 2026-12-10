@@ -359,7 +359,7 @@ def cmd_render_scenes(args):
 def cmd_web(args):
     """Run the browser GUI — the same engine as the CLI, in a browser."""
     from . import web
-    return web.serve(port=args.port, state_dir=args.dir)
+    return web.serve(port=args.port, state_dir=args.dir, host=args.host)
 
 
 def cmd_telemetry(args):
@@ -436,6 +436,8 @@ def build_parser():
     wp = sub.add_parser("web", help="Run the browser GUI (same engine as the CLI).")
     wp.add_argument("--port", type=int, default=8000,
                     help="first port to try (default 8000; next free port is used if busy)")
+    wp.add_argument("--host", default="127.0.0.1",
+                    help="interface to bind (default 127.0.0.1; use 0.0.0.0 inside a container)")
     sub.add_parser("render-scenes",
                    help="Render all 34 story scenes in Blender for the current business.")
     return p

@@ -155,6 +155,29 @@ CLI and GUI share the same state in `./lunchrush_state` (override with
 lab broken in the terminal shows broken in the browser. Stop the
 server with Ctrl+C.
 
+## Run it in a container
+
+The app ships a `Dockerfile` (Python 3.12, standard library only, no
+third-party packages to install). It is the first step of the course
+rubric's cloud work — containerize, then host in the cloud.
+
+```bash
+docker build -t cloudb4code-next .
+docker run -p 8000:8000 -v lunchrush_state:/app/lunchrush_state cloudb4code-next
+```
+
+The image binds `0.0.0.0` inside the container (`python3 -m lunchrush web
+--host 0.0.0.0`); a `127.0.0.1` bind would accept no traffic from the
+container's own network interface, so the port would be unreachable.
+The volume keeps student state across container restarts — without it,
+every restart starts blank. The image build itself has not been run
+yet: there is no Docker on the machine that built it, so run the build
+once on a machine with Docker and report the result before demoing it.
+For the serverless path (Lambda + EFS + VPC), see `Dockerfile.lambda`
+and `deploy/` — the full runbook is `deploy/README.md`. Cloud hosting,
+VPC security, and Kubernetes / serverless are Milestone 9 in
+`docs/verified-learning-edition-plan.md`.
+
 ## Story script + 8-bit scene images
 
 The full narrative is written out in `docs/story-script.md` — all 34

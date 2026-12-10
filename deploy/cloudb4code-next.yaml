@@ -1,0 +1,304 @@
+# CloudB4Code Next — serverless on AWS Lambda (VPC-secured).
+#
+# What this builds, and why it matches the course rubric:
+#   Host in cloud   — Lambda function (container image) + public Function URL.
+#   Security VPC    — the function runs in private subnets only. There is
+#                     no internet gateway and no NAT gateway, so the
+#                     function has zero internet egress: its security group
+#                     allows out only NFS (2049) to EFS and HTTPS (443) to
+#                     the CloudWatch Logs VPC endpoint. The only public
+#                     surface is the AWS-managed Function URL.
+#   Containerize    — the function runs the image built by Dockerfile.lambda
+#                     (Lambda Web Adapter + the stdlib app).
+#   Serverless      — Lambda + EFS. State stays on a shared file system
+#                     because the app is file-based (JSON files, a SQLite
+#                     orders database, a bucket folder); EFS is the
+#                     documented way to give Lambda a shared POSIX file
+#                     system, so no app code had to change.
+#
+# Deploy with the runbook in deploy/README.md. The ECR repository is
+# NOT created here: create it once with the AWS CLI, push the image,
+# then deploy this stack with the ImageUri parameter.
+#
+# Expected cost for a class demo (us-east-1): Lambda inside the free
+# tier (1M requests, 400k GB-seconds/month); EFS about $0.30/GB-month
+# (the state is kilobytes); the two CloudWatch Logs VPC endpoints about
+# $7.20/month each. Roughly $15/month while the stack stands; delete
+# the stack when you are not demoing. No NAT gateway is the saving —
+# a NAT would add about $32/month.
+#
+# Honest limits (see deploy/README.md for the full list):
+# - The Function URL has no auth: anyone with the URL can use the app.
+#   The app itself has no login, so treat the URL like a shared link.
+# - Two people using the app at the same instant can lose each other's
+#   update: the JSON state files are read-modify-write with no lock.
+# - Blender scene rendering is unavailable in Lambda, so saving a
+#   shopkeeper shows the generic pictures (the app's existing fallback).
+
+AWSTemplateFormatVersion: "2010-09-09"
+Description: CloudB4Code Next — Lambda (serverless) in a private VPC with EFS state.
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: >
+      ECR image URI for the Lambda function, e.g.
+      123456789012.dkr.ecr.us-east-1.amazonaws.com/cloudb4code-next:latest
+  VpcCidr:
+    Type: String
+    Default: 10.0.0.0/16
+    Description: CIDR block for the VPC.
+
+Resources:
+  # --- VPC: private subnets only. No internet gateway, no NAT gateway. ---
+  Vpc:
+    Type: AWS::EC2::VPC
+    Properties:
+      CidrBlock: !Ref VpcCidr
+      EnableDnsSupport: true
+      EnableDnsHostnames: true
+      Tags:
+        - Key: Name
+          Value: cloudb4code-next
+
+  PrivateSubnetA:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.1.0/24
+      AvailabilityZone: !Select [0, !GetAZs ""]
+      Tags:
+        - Key: Name
+          Value: cloudb4code-next-private-a
+
+  PrivateSubnetB:
+    Type: AWS::EC2::Subnet
+    Properties:
+      VpcId: !Ref Vpc
+      CidrBlock: 10.0.2.0/24
+      AvailabilityZone: !Select [1, !GetAZs ""]
+      Tags:
+        - Key: Name
+          Value: cloudb4code-next-private-b
+
+  PrivateRouteTable:
+    Type: AWS::EC2::RouteTable
+    Properties:
+      VpcId: !Ref Vpc
+      Tags:
+        - Key: Name
+          Value: cloudb4code-next-private
+
+  PrivateRouteTableAssociationA:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnetA
+      RouteTableId: !Ref PrivateRouteTable
+
+  PrivateRouteTableAssociationB:
+    Type: AWS::EC2::SubnetRouteTableAssociation
+    Properties:
+      SubnetId: !Ref PrivateSubnetB
+      RouteTableId: !Ref PrivateRouteTable
+
+  # --- Security groups: least privilege, explicit egress on the function. ---
+  LambdaSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CloudB4Code Next Lambda function
+      VpcId: !Ref Vpc
+      # No ingress at all: nothing reaches the function except through
+      # the AWS-managed Function URL.
+      # Egress is explicit (replaces the default allow-all): NFS to EFS
+      # and HTTPS to the Logs VPC endpoint only. No 0.0.0.0/0 egress,
+      # so the function cannot reach the internet.
+      SecurityGroupEgress:
+        - IpProtocol: tcp
+          FromPort: 2049
+          ToPort: 2049
+          DestinationSecurityGroupId: !Ref EfsSecurityGroup
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          DestinationSecurityGroupId: !Ref VpceSecurityGroup
+
+  EfsSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CloudB4Code Next EFS file system
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 2049
+          ToPort: 2049
+          SourceSecurityGroupId: !Ref LambdaSecurityGroup
+
+  VpceSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: CloudB4Code Next VPC endpoints
+      VpcId: !Ref Vpc
+      SecurityGroupIngress:
+        - IpProtocol: tcp
+          FromPort: 443
+          ToPort: 443
+          SourceSecurityGroupId: !Ref LambdaSecurityGroup
+
+  # --- EFS: shared state for the function. Encrypted at rest. ---
+  FileSystem:
+    Type: AWS::EFS::FileSystem
+    Properties:
+      Encrypted: true
+      PerformanceMode: generalPurpose
+      ThroughputMode: bursting
+      FileSystemTags:
+        - Key: Name
+          Value: cloudb4code-next-state
+
+  MountTargetA:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref FileSystem
+      SubnetId: !Ref PrivateSubnetA
+      SecurityGroups:
+        - !Ref EfsSecurityGroup
+
+  MountTargetB:
+    Type: AWS::EFS::MountTarget
+    Properties:
+      FileSystemId: !Ref FileSystem
+      SubnetId: !Ref PrivateSubnetB
+      SecurityGroups:
+        - !Ref EfsSecurityGroup
+
+  AccessPoint:
+    Type: AWS::EFS::AccessPoint
+    Properties:
+      FileSystemId: !Ref FileSystem
+      PosixUser:
+        Uid: "1000"
+        Gid: "1000"
+      RootDirectory:
+        Path: /lunchrush_state
+        CreationInfo:
+          OwnerUid: "1000"
+          OwnerGid: "1000"
+          Permissions: "755"
+
+  # --- CloudWatch Logs VPC endpoint: the function can log without a NAT. ---
+  LogsEndpointA:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.logs"
+      VpcEndpointType: Interface
+      SubnetIds:
+        - !Ref PrivateSubnetA
+      SecurityGroupIds:
+        - !Ref VpceSecurityGroup
+      PrivateDnsEnabled: true
+
+  LogsEndpointB:
+    Type: AWS::EC2::VPCEndpoint
+    Properties:
+      VpcId: !Ref Vpc
+      ServiceName: !Sub "com.amazonaws.${AWS::Region}.logs"
+      VpcEndpointType: Interface
+      SubnetIds:
+        - !Ref PrivateSubnetB
+      SecurityGroupIds:
+        - !Ref VpceSecurityGroup
+      PrivateDnsEnabled: true
+
+  # --- IAM: least privilege for the function. ---
+  FunctionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: lambda.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        # Lets Lambda manage the function's network interfaces (VPC).
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaVPCAccessExecutionRole
+      Policies:
+        - PolicyName: CloudB4CodeNextStateAndLogs
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action:
+                  - logs:CreateLogStream
+                  - logs:PutLogEvents
+                Resource: !Sub "${LogGroup.Arn}:*"
+              - Effect: Allow
+                Action:
+                  - elasticfilesystem:ClientMount
+                  - elasticfilesystem:ClientWrite
+                  - elasticfilesystem:ClientRootAccess
+                Resource: !GetAtt FileSystem.Arn
+                Condition:
+                  StringEquals:
+                    elasticfilesystem:AccessPointArn: !GetAtt AccessPoint.Arn
+
+  LogGroup:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/cloudb4code-next
+      RetentionInDays: 14
+
+  # --- Lambda function: container image, private subnets, EFS state. ---
+  Function:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: cloudb4code-next
+      PackageType: Image
+      Code:
+        ImageUri: !Ref ImageUri
+      Role: !GetAtt FunctionRole.Arn
+      Architectures:
+        - x86_64
+      MemorySize: 512
+      Timeout: 30
+      VpcConfig:
+        SecurityGroupIds:
+          - !Ref LambdaSecurityGroup
+        SubnetIds:
+          - !Ref PrivateSubnetA
+          - !Ref PrivateSubnetB
+      FileSystemConfigs:
+        - Arn: !GetAtt AccessPoint.Arn
+          LocalMountPath: /mnt/efs
+      LoggingConfig:
+        LogGroup: !Ref LogGroup
+        LogFormat: Text
+
+  # Public front door. AuthType NONE: anyone with the URL can use the app
+  # (the app has no login). See the honest-limits note at the top.
+  FunctionUrl:
+    Type: AWS::Lambda::Url
+    Properties:
+      AuthType: NONE
+      TargetFunctionArn: !GetAtt Function.Arn
+
+  FunctionUrlPermission:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Function
+      Action: lambda:InvokeFunctionUrl
+      Principal: "*"
+      FunctionUrlAuthType: NONE
+
+Outputs:
+  FunctionUrl:
+    Description: Public URL of the CloudB4Code Next app.
+    Value: !GetAtt FunctionUrl.FunctionUrl
+  FileSystemId:
+    Description: EFS file system holding student state.
+    Value: !Ref FileSystem
+  VpcId:
+    Description: VPC the function runs in.
+    Value: !Ref Vpc

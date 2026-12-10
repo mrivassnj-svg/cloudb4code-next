@@ -1,0 +1,19 @@
+{
+  "name": "Shopkeeper",
+  "gender": "nonbinary",
+  "silhouette": "auto",
+  "body_type": "slim",
+  "skin_tone": "brown",
+  "hair_style": "short",
+  "hair_color": "blue",
+  "eye_color": "violet",
+  "top": "tee",
+  "top_color": "yellow",
+  "apron_color": "",
+  "bottom": "jeans",
+  "bottom_color": "black",
+  "shoes": "sneakers",
+  "shoe_color": "black",
+  "accessory": "none",
+  "accessory_color": "red"
+}

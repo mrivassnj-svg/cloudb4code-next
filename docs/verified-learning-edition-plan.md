@@ -181,3 +181,32 @@ three label names (Milestone 3), the real CI/CD pipeline exercise
 - [ ] Milestone 7 — per-lab enhancements
 - [ ] Milestone 8 — documentation tidy-up
 - [ ] Milestone 9 — pilot, then real cloud
+  - Course rubric (Dec 10, 2026): host in cloud; security VPC; containerize;
+    Kubernetes cluster, serverless OK. This is the graded core now, not a
+    later nice-to-have.
+  - DONE Dec 10, 2026 — containerize (first half): `Dockerfile` +
+    `.dockerignore` written (python:3.12-slim, stdlib only, state on a
+    volume). The server needed a real change to run in a container: it
+    bound 127.0.0.1, which accepts no traffic from a container's network
+    interface, so `web serve` and `lunchrush web` now take `--host`
+    (default 127.0.0.1; containers pass 0.0.0.0). Verified: 170 tests
+    green; smoke test with `--host 0.0.0.0` serves HTTP 200. The
+    `docker build` itself has NOT been run — no Docker on this machine.
+  - DECIDED Dec 10, 2026 — serverless on AWS Lambda (Michael picked it
+    over ECS/EKS). Design: Lambda container image + Lambda Web Adapter
+    (no app code changes — the adapter proxies Function URL events to
+    the app's own server), state on EFS (the app is file-based: JSON
+    files, a SQLite orders DB, a bucket folder — EFS is the documented
+    way to give Lambda a shared POSIX file system, so no storage
+    rewrite). VPC: private subnets only, no internet gateway, no NAT;
+    function SG allows out only NFS 2049 to EFS and HTTPS 443 to the
+    CloudWatch Logs VPC endpoint. Built: `Dockerfile.lambda` (base
+    images verified live against public ECR: lambda/python:3.12 and
+    awsguru/aws-lambda-adapter:0.9.1), `deploy/cloudb4code-next.yaml`
+    (20 resources, YAML-checked), `deploy/README.md` (full runbook).
+    NOT deployed: no AWS account here; the build, push and deploy
+    steps need Michael's AWS account + Docker. Expected cost about
+    $15/month while the stack stands (two Logs endpoints dominate).
+    Honest limits: Function URL has no auth; two simultaneous users
+    can lose each other's JSON update; no Blender in Lambda so
+    shopkeeper scenes fall back to generic pictures.
