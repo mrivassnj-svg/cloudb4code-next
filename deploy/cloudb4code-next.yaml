@@ -102,47 +102,79 @@ Resources:
       RouteTableId: !Ref PrivateRouteTable
 
   # --- Security groups: least privilege, explicit egress on the function. ---
+  #
+  # WHY the rules live in separate resources:
+  # LambdaSecurityGroup's egress references EfsSecurityGroup and VpceSecurityGroup,
+  # while EfsSecurityGroup's and VpceSecurityGroup's ingress reference LambdaSecurityGroup.
+  # Putting both sides inline creates a circular dependency that CloudFormation
+  # cannot resolve at creation time. The fix is to create each group with NO
+  # cross-group rules inline (only self-contained properties), then add the
+  # cross-group rules as separate AWS::EC2::SecurityGroupIngress /
+  # AWS::EC2::SecurityGroupEgress resources that CloudFormation can order correctly.
   LambdaSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: CloudB4Code Next Lambda function
       VpcId: !Ref Vpc
-      # No ingress at all: nothing reaches the function except through
-      # the AWS-managed Function URL.
-      # Egress is explicit (replaces the default allow-all): NFS to EFS
-      # and HTTPS to the Logs VPC endpoint only. No 0.0.0.0/0 egress,
-      # so the function cannot reach the internet.
-      SecurityGroupEgress:
-        - IpProtocol: tcp
-          FromPort: 2049
-          ToPort: 2049
-          DestinationSecurityGroupId: !Ref EfsSecurityGroup
-        - IpProtocol: tcp
-          FromPort: 443
-          ToPort: 443
-          DestinationSecurityGroupId: !Ref VpceSecurityGroup
+      # No ingress rules at all: the function is only reachable through
+      # the AWS-managed Function URL. No inline egress either: the
+      # cross-group egress rules are split out below to break the
+      # circular dependency with EfsSecurityGroup and VpceSecurityGroup.
 
   EfsSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: CloudB4Code Next EFS file system
       VpcId: !Ref Vpc
-      SecurityGroupIngress:
-        - IpProtocol: tcp
-          FromPort: 2049
-          ToPort: 2049
-          SourceSecurityGroupId: !Ref LambdaSecurityGroup
+      # No inline ingress: the cross-group ingress rule is split out below.
 
   VpceSecurityGroup:
     Type: AWS::EC2::SecurityGroup
     Properties:
       GroupDescription: CloudB4Code Next VPC endpoints
       VpcId: !Ref Vpc
-      SecurityGroupIngress:
-        - IpProtocol: tcp
-          FromPort: 443
-          ToPort: 443
-          SourceSecurityGroupId: !Ref LambdaSecurityGroup
+      # No inline ingress: the cross-group ingress rule is split out below.
+
+  # Egress from Lambda → EFS (NFS 2049). Separated from LambdaSecurityGroup
+  # to avoid the circular dependency on EfsSecurityGroup.
+  LambdaToEfsEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref LambdaSecurityGroup
+      IpProtocol: tcp
+      FromPort: 2049
+      ToPort: 2049
+      DestinationSecurityGroupId: !Ref EfsSecurityGroup
+
+  # Egress from Lambda → VPC endpoint (HTTPS 443). Separated for the same reason.
+  LambdaToVpceEgress:
+    Type: AWS::EC2::SecurityGroupEgress
+    Properties:
+      GroupId: !Ref LambdaSecurityGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      DestinationSecurityGroupId: !Ref VpceSecurityGroup
+
+  # Ingress to EFS from Lambda (NFS 2049).
+  LambdaToEfsIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref EfsSecurityGroup
+      IpProtocol: tcp
+      FromPort: 2049
+      ToPort: 2049
+      SourceSecurityGroupId: !Ref LambdaSecurityGroup
+
+  # Ingress to VPCE from Lambda (HTTPS 443).
+  LambdaToVpceIngress:
+    Type: AWS::EC2::SecurityGroupIngress
+    Properties:
+      GroupId: !Ref VpceSecurityGroup
+      IpProtocol: tcp
+      FromPort: 443
+      ToPort: 443
+      SourceSecurityGroupId: !Ref LambdaSecurityGroup
 
   # --- EFS: shared state for the function. Encrypted at rest. ---
   FileSystem:

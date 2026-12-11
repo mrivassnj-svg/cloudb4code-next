@@ -24,6 +24,9 @@ class State:
         self.telemetry_path = self.root / "telemetry.jsonl"
         self.venture_path = self.root / "venture.json"
         self.tutor_log_path = self.root / "tutor_log.json"
+        # Milestone 2: learner architecture
+        self.student_path = self.root / "student.json"
+        self.progress_path = self.root / "progress.json"
 
     def ensure_dirs(self):
         self.bucket_dir.mkdir(parents=True, exist_ok=True)

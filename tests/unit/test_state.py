@@ -47,7 +47,8 @@ def test_save_meta_creates_directories(tmp_path):
 def test_state_paths_all_live_under_root(tmp_path):
     state = State(tmp_path / "lunchrush_state")
     for attr in ("bucket_dir", "db_path", "iam_path", "meta_path",
-                 "telemetry_path", "venture_path", "tutor_log_path"):
+                 "telemetry_path", "venture_path", "tutor_log_path",
+                 "student_path", "progress_path"):
         assert str(getattr(state, attr)).startswith(str(state.root))
 
 
